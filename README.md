@@ -154,31 +154,34 @@ All inter-device links use direct Cat5e/Cat6 Gigabit Ethernet patch cables. Down
 
 ## 7. Step-by-Step Deployment Runbook
 
-Phase A: Primary EE Smart Hub (Main & Guest Networks)
-Verify WAN & Main LAN: Keep the Primary EE Smart Hub connected directly to the Openreach ONT at its default gateway (192.168.1.254), pinning 2.4GHz Wi-Fi to Channel 11.
-Activate Isolated Guest Wi-Fi: Enable Guest Wi-Fi via the EE App (Manage > Broadband > Guest WiFi) or http://192.168.1.254, establishing the isolated 10.100.100.0/24 visitor network.
-Lock SRX240 DHCP Reservation: Once the SRX240 is online, navigate to http://192.168.1.254 → Connected Devices → select SRX240 (192.168.1.157) → toggle "Always use this IP address" to ON.
-Phase B: Repurposed Legacy EE Hub (Home-IoT Bridged Access Point)
+## Phase A: Primary EE Smart Hub (Main & Guest Networks)
+1. **Verify WAN & Main LAN:** Keep the Primary EE Smart Hub connected directly to the Openreach ONT at its default gateway (192.168.1.254), pinning 2.4GHz Wi-Fi to Channel 11.
+2. **Activate Isolated Guest Wi-Fi:** Enable Guest Wi-Fi via the EE App (Manage > Broadband > Guest WiFi) or http://192.168.1.254, establishing the isolated 10.100.100.0/24 visitor network.
+3. **Lock SRX240 DHCP Reservation:** Once the SRX240 is online, navigate to http://192.168.1.254 → Connected Devices → select SRX240 (192.168.1.157) → toggle "Always use this IP address" to ON.
+
+## Phase B: Repurposed Legacy EE Hub (Home-IoT Bridged Access Point)
 Perform all steps via a direct wired Ethernet connection to the legacy hub before connecting it to the Juniper SRX240:
-Factory Reset: While powered on, hold the recessed Reset pinhole for 10–15 seconds until the front LED flashes, then wait 2–3 minutes for full reboot to purge all historical client bindings.
-Configure Dedicated IoT SSID:
-Disable Wi-Fi on the configuration laptop, browse to http://192.168.1.254, and open Wireless.
-Rename the SSID to Home-IoT, configure a strong WPA2 password, pin 2.4GHz to Channel 1(leaving 5GHz enabled), and disable any secondary Guest/Compatible Wi-Fi broadcasts.
-Assign Static IoT Management IP & Disable DHCP:
-Navigate to Advanced Settings > My Network > IPv4 Configuration.
-Update the Hub IP (192.168.20.2) and DHCP pool (192.168.20.50 – 192.168.20.200) simultaneously, click Save, and log back in at http://192.168.20.2.
-Toggle DHCP Server to OFF and save so the Juniper SRX240 acts as the sole DHCP authority on 192.168.20.0/24.
-Phase C: Juniper SRX240 Firewall Configuration (Junos OS)
-Hardware Factory Wipe: Hold the front-panel RESET CONFIG pinhole for ~7–15 seconds until the STATUS LED turns solid amber, then wait 2–3 minutes until it returns to solid green.
-Base Setup via J-Web (IE Compatibility Mode):
-Connect via Ethernet to https://192.168.1.1 using Microsoft Edge in Internet Explorer Compatibility Mode (edge://settings/defaultBrowser).
-Configure hostname (SRX240), root password, Upstream Interface ge-0/0/0 (Internet zone, Dynamic DHCP), Internal Interface ge-0/0/2 (Internal zone, 192.168.20.1/24, DHCP pool 192.168.20.50–200), Source NAT (Internal -> Internet), and enable management protocols (HTTPS, SSH) exclusively on the Internet zone.
-Address Book, Lateral Block Policy & System Resilience (Junos CLI):
+1. **Factory Reset:** While powered on, hold the recessed Reset pinhole for 10–15 seconds until the front LED flashes, then wait 2–3 minutes for full reboot to purge all historical client bindings.
+2. **Configure Dedicated IoT SSID:**
+- Disable Wi-Fi on the configuration laptop, browse to http://192.168.1.254, and open Wireless.
+- Rename the SSID to Home-IoT, configure a strong WPA2 password, pin 2.4GHz to Channel 1(leaving 5GHz enabled), and disable any secondary Guest/Compatible Wi-Fi broadcasts.
+3. **Assign Static IoT Management IP & Disable DHCP:**
+- Navigate to Advanced Settings > My Network > IPv4 Configuration.
+- Update the Hub IP (192.168.20.2) and DHCP pool (192.168.20.50 – 192.168.20.200) simultaneously, click Save, and log back in at http://192.168.20.2.
+- Toggle DHCP Server to OFF and save so the Juniper SRX240 acts as the sole DHCP authority on 192.168.20.0/24.
+
+## Phase C: Juniper SRX240 Firewall Configuration (Junos OS)
+1. **Hardware Factory Wipe:** Hold the front-panel RESET CONFIG pinhole for ~7–15 seconds until the STATUS LED turns solid amber, then wait 2–3 minutes until it returns to solid green.
+2. **Base Setup via J-Web (IE Compatibility Mode):**
+- Connect via Ethernet to https://192.168.1.1 using Microsoft Edge in Internet Explorer Compatibility Mode (edge://settings/defaultBrowser).
+- Configure hostname (SRX240), root password, Upstream Interface ge-0/0/0 (Internet zone, Dynamic DHCP), Internal Interface ge-0/0/2 (Internal zone, 192.168.20.1/24, DHCP pool 192.168.20.50–200), Source NAT (Internal -> Internet), and enable management protocols (HTTPS, SSH) exclusively on the Internet zone.
+3. **Address Book, Lateral Block Policy & System Resilience (Junos CLI):**
 SSH into the reserved upstream IP (ssh root@192.168.1.157) from the trusted Main network and apply the segmentation policies:
 ```junos
 cli
 configure
-1. Define the Main Trusted LAN subnet in the Internet zone address book
+
+## 1.Define the Main Trusted LAN subnet in the Internet zone address book
 set security zones security-zone Internet address-book address MAIN-NET 192.168.1.0/24
 2. Create the lateral-movement block policy (IoT -> Main LAN)
 set security policies from-zone Internal to-zone Internet policy BLOCK-MAIN-NETWORK match source-address any destination-address MAIN-NET application any
