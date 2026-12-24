@@ -140,42 +140,17 @@ Control-Plane Lockdown: Even if an IoT device on Home-IoT is fully compromised b
 
 --
 ## 6. Physical Wiring & Cabling Specification
-All inter-device links use direct Cat5e/Cat6 Gigabit Ethernet patch cables. Downstream routers connect strictly via their yellow LAN switch ports (never the red WAN port) to avoid triple-NAT loops and rogue DHCP servers.
-Port-to-Port Wiring Matrix
-Link #
-Source Device
-Source Port
-Cable Spec
-Destination Device
-Destination Port
-Link Role & Subnet
-1
-Openreach FTTP ONT
-Optical/LAN Port
-Cat6 Ethernet
-Primary EE Smart Hub
-WAN Port (Red)
-Public Full Fibre WAN (PPPoE)
-2
-Primary EE Smart Hub
-LAN Port 1 (Yellow)
-Cat5e/Cat6
-Juniper SRX240
-ge-0/0/0(Bottom-Left)
-Upstream Trunk (192.168.1.157)
-3
-Juniper SRX240
-ge-0/0/2(Bottom-2nd)
-Cat5e/Cat6
-Legacy EE Hub (AP)
-LAN Port 1 (Yellow)
-Isolated IoT Trunk (192.168.20.1)
-Port-to-Port Wiring Matrix
+All inter-device links use direct Cat5e/Cat6 Gigabit Ethernet patch cables. Downstream routers connect strictly via their **yellow LAN switch ports** (never the red WAN port) to avoid triple-NAT loops and rogue DHCP servers.
+### Port-to-Port Wiring Matrix 
+| Link | Source Device | Source Port | Cable Spec | Destination Device | Destination Port | Link Role & Subnet |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **1** | **Openreach FTTP ONT** | Optical/LAN Port | Cat6 Ethernet | **Primary EE Smart Hub** | **WAN Port (Red)** | Public Full Fibre WAN (PPPoE) |
+| **2** | **Primary EE Smart Hub** | **LAN Port 1 (Yellow)** | Cat5e/Cat6 | **Juniper SRX240** | **`ge-0/0/0`** *(Bottom-Left)* | Upstream Trunk (`192.168.1.157`) |
+| **3** | **Juniper SRX240** | **`ge-0/0/2`** *(Bottom-2nd)* | Cat5e/Cat6 | **Legacy EE Hub (AP)** | **LAN Port 1 (Yellow)** | Isolated IoT Trunk (`192.168.20.1`) |
 
-Export to Sheets
-Physical Layer Engineering Notes
-SRX240 Front-Panel Port Layout: On the SRX240's 16-port Gigabit switch block, ports are arranged in two horizontal rows—even-numbered interfaces (0/0, 0/2, 0/4...) run along the bottom row, while odd-numbered interfaces (0/1, 0/3, 0/5...) run along the top row. Keeping both active trunks on the bottom row (ge-0/0/0 and ge-0/0/2) simplifies physical tracing.
-Why Direct Ethernet Over Powerline: HomePlug AV powerline adapters were evaluated for extending the IoT segment across rooms, but a direct Gigabit Ethernet patch cable was selected to eliminate electrical line noise and deliver full multi-hundred-Mbps throughput for 4K streaming on Home-IoT.
+## Physical Layer Engineering Notes
+- SRX240 Front-Panel Port Layout: On the SRX240's 16-port Gigabit switch block, ports are arranged in two horizontal rows—even-numbered   interfaces (0/0, 0/2, 0/4...) run along the bottom row, while odd-numbered interfaces (0/1, 0/3, 0/5...) run along the top row. Keeping  both active trunks on the bottom row (ge-0/0/0 and ge-0/0/2) simplifies physical tracing.
+- Why Direct Ethernet Over Powerline: HomePlug AV powerline adapters were evaluated for extending the IoT segment across rooms, but a direct Gigabit Ethernet patch cable was selected to eliminate electrical line noise and deliver full multi-hundred-Mbps throughput for 4K streaming on Home-IoT.
 
 ## 7. Step-by-Step Deployment Runbook
 
