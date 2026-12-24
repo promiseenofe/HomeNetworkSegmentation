@@ -197,49 +197,25 @@ request system autorecovery state save
 (See srx240-iot-segmentation.conf in this repository for the full sanitized configuration hierarchy.)
 
 ## 8. Verification & Security Testing Matrix
-Test ID
-Segment Tested
-Test Procedure
-Expected Behavior
-Result
-TEST-01
-IoT (Home-IoT)
-Connect client to Home-IoT SSID and inspect IPv4 lease
-Assigned IP in 192.168.20.50–200, Gateway 192.168.20.1
-PASS
-TEST-02
-IoT (Home-IoT)
-Stream 4K HDR video & browse external web from 192.168.20.x
-Full WAN throughput via Source NAT (ge-0/0/2 -> ge-0/0/0)
-PASS
-TEST-03
-IoT -> Main Block
-Disable cellular data on phone on Home-IoT; browse to http://192.168.1.254
-Connection timed out / dropped by BLOCK-MAIN-NETWORK (Seq 1)
-PASS
-TEST-04
-IoT Control Plane
-Attempt SSH/HTTPS to 192.168.20.1 from Home-IoT client
-Connection refused (host-inbound-traffic disabled on Internal)
-PASS
-TEST-05
-Guest Isolation
-Connect client to Guest Wi-Fi (10.100.100.x); test WAN + 192.168.1.254
-Internet accessible; Main LAN (192.168.1.0/24) unreachable
-PASS
-8. Verification & Security Testing Matrix
+| Test ID | Segment Tested | Test Procedure | Expected Behavior | Result |
+| :--- | :--- | :--- | :--- | :--- |
+| **TEST-01** | **IoT (`Home-IoT`)** | Connect client to `Home-IoT` SSID and inspect IPv4 lease | Assigned IP in `192.168.20.50–200`, Gateway `192.168.20.1` | **PASS** |
+| **TEST-02** | **IoT (`Home-IoT`)** | Stream 4K HDR video and browse external web from `192.168.20.x` | Full WAN throughput via Source NAT (`ge-0/0/2` to `ge-0/0/0`) | **PASS** |
+| **TEST-03** | **IoT to Main Block** | Disable mobile data on phone on `Home-IoT`; browse to `http://192.168.1.254` | Connection dropped by `BLOCK-MAIN-NETWORK` (Seq 1) | **PASS** |
+| **TEST-04** | **IoT Control Plane** | Attempt SSH/HTTPS to `192.168.20.1` from `Home-IoT` client | Connection refused (`host-inbound-traffic` disabled on `Internal`) | **PASS** |
+| **TEST-05** | **Guest Isolation** | Connect client to Guest Wi-Fi (`10.100.100.x`); test WAN and `192.168.1.254` | Internet accessible; Main LAN (`192.168.1.0/24`) unreachable | **PASS** |
 
-Export to Sheets
-9. Troubleshooting & Engineering Lessons Learned
-Legacy J-Web Password Submission Bug (Missing mandatory statement: 'root-authentication'): Modern Chromium-based browsers fail to submit the password hash in Junos 12.1X46 J-Web setup wizards. Resolution: Enable Internet Explorer mode in Microsoft Edge (edge://settings/defaultBrowser) before completing the setup wizard.
-Junos CLI Protocol Restrictions: Junos blocks root login over Telnet by default and blocks root over SSH until a root password is committed. Once initialized via J-Web IE mode, ssh root@192.168.1.157operates normally.
-Address Book Requirement in Security Policies: Junos rejects raw CIDR blocks (192.168.1.0/24) directly inside policy destination-address fields; subnets must first be defined inside the destination zone's address-book (MAIN-NET).
+## 9. Troubleshooting & Engineering Lessons Learned
+- **Legacy J-Web Password Submission Bug (Missing mandatory statement: 'root-authentication'):** Modern Chromium-based browsers fail to submit the password hash in Junos 12.1X46 J-Web setup wizards. Resolution: Enable Internet Explorer mode in Microsoft Edge (edge://settings/defaultBrowser) before completing the setup wizard.
+- **Junos CLI Protocol Restrictions:** Junos blocks root login over Telnet by default and blocks root over SSH until a root password is committed. Once initialized via J-Web IE mode, ssh root@192.168.1.157operates normally.
+- **Address Book Requirement in Security Policies:** Junos rejects raw CIDR blocks (192.168.1.0/24) directly inside policy destination-address fields; subnets must first be defined inside the destination zone's address-book (MAIN-NET).
 EE Hub IP & DHCP Validation: Changing the LAN IP on an EE Hub (192.168.20.2) fails unless the DHCP start/end range is updated to match the new subnet before disabling the DHCP server.
-Post-Reset Minor Amber Alarm: A persistent amber ALARM LED after factory reset (Autorecovery information needs to be saved) is cleared cleanly via request system autorecovery state save.
-Cross-VLAN Media Casting Trade-off: Because Main (192.168.1.x) and Home-IoT (192.168.20.x) are isolated at Layer 3 without an mDNS reflector, mobile casting (AirPlay/Chromecast) requires temporarily joining Home-IoT from the mobile device, while physical remotes and cloud apps work seamlessly.
-10. Power-Outage Recovery Behavior
-All configurations are committed to non-volatile flash (/config/juniper.conf.gz) alongside the saved rescue image (/config/rescue.conf.gz), enabling completely unattended recovery after a power loss:
-0–2 Minutes: Openreach ONT, Primary EE Smart Hub (Main + Guest), and Legacy EE Hub (Home-IoTAP) boot and restore Wi-Fi broadcasts automatically.
-3–4 Minutes: Juniper SRX240 completes Junos OS initialization, re-acquires 192.168.1.157 via DHCP reservation from the Primary EE Smart Hub, loads all security zones and policies, and restores Home-IoTWAN connectivity with zero manual intervention.
+- **Post-Reset Minor Amber Alarm:** A persistent amber ALARM LED after factory reset (Autorecovery information needs to be saved) is cleared cleanly via request system autorecovery state save.
+- **Cross-VLAN Media Casting Trade-off:** Because Main (192.168.1.x) and Home-IoT (192.168.20.x) are isolated at Layer 3 without an mDNS reflector, mobile casting (AirPlay/Chromecast) requires temporarily joining Home-IoT from the mobile device, while physical remotes and cloud apps work seamlessly.
+
+## 10. Power-Outage Recovery Behavior
+- **All configurations are committed to non-volatile flash (/config/juniper.conf.gz) alongside the saved rescue image (/config/rescue.conf.gz), enabling completely unattended recovery after a power loss:**
+- 1. 0–2 Minutes: Openreach ONT, Primary EE Smart Hub (Main + Guest), and Legacy EE Hub (Home-IoTAP) boot and restore Wi-Fi broadcasts automatically.
+- 2. 3–4 Minutes: Juniper SRX240 completes Junos OS initialization, re-acquires 192.168.1.157 via DHCP reservation from the Primary EE Smart Hub, loads all security zones and policies, and restores Home-IoTWAN connectivity with zero manual intervention.
 
 
