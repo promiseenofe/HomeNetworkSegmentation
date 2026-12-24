@@ -132,3 +132,136 @@ flowchart TD
 
 ---
 ## 5. Threat Model & End-of-Life (EoL) Mitigation Strategy
+
+Repurposing enterprise hardware in a home lab introduces a classic security trade-off: advanced stateful firewalling vs. unpatched firmware.
+Why the SRX240 Is Not Placed at the WAN Edge: The Juniper SRX240 (Junos 12.1X46) is End-of-Life and no longer receives vendor security patches. Connecting it directly to the Openreach ONT would expose its PPPoE/IKE/management interfaces to automated internet-wide vulnerability scanners.
+Defense-in-Depth Positioning: By keeping the Primary EE Smart Hub at the WAN edge, the internet-facing boundary benefits from automatic ISP security updates. The SRX240 sits strictly on the internal LAN (192.168.1.157), with zero port-forwarding or DMZ exposure from the outside world.
+Control-Plane Lockdown: Even if an IoT device on Home-IoT is fully compromised by malware, it cannot reach the SRX240's web or SSH interfaces because host-inbound-traffic on ge-0/0/2 is restricted exclusively to dhcp and ping.
+
+--
+## 6. Physical Wiring & Cabling Specification
+All inter-device links use direct Cat5e/Cat6 Gigabit Ethernet patch cables. Downstream routers connect strictly via their yellow LAN switch ports (never the red WAN port) to avoid triple-NAT loops and rogue DHCP servers.
+Port-to-Port Wiring Matrix
+Link #
+Source Device
+Source Port
+Cable Spec
+Destination Device
+Destination Port
+Link Role & Subnet
+1
+Openreach FTTP ONT
+Optical/LAN Port
+Cat6 Ethernet
+Primary EE Smart Hub
+WAN Port (Red)
+Public Full Fibre WAN (PPPoE)
+2
+Primary EE Smart Hub
+LAN Port 1 (Yellow)
+Cat5e/Cat6
+Juniper SRX240
+ge-0/0/0(Bottom-Left)
+Upstream Trunk (192.168.1.157)
+3
+Juniper SRX240
+ge-0/0/2(Bottom-2nd)
+Cat5e/Cat6
+Legacy EE Hub (AP)
+LAN Port 1 (Yellow)
+Isolated IoT Trunk (192.168.20.1)
+Port-to-Port Wiring Matrix
+
+Export to Sheets
+Physical Layer Engineering Notes
+SRX240 Front-Panel Port Layout: On the SRX240's 16-port Gigabit switch block, ports are arranged in two horizontal rows—even-numbered interfaces (0/0, 0/2, 0/4...) run along the bottom row, while odd-numbered interfaces (0/1, 0/3, 0/5...) run along the top row. Keeping both active trunks on the bottom row (ge-0/0/0 and ge-0/0/2) simplifies physical tracing.
+Why Direct Ethernet Over Powerline: HomePlug AV powerline adapters were evaluated for extending the IoT segment across rooms, but a direct Gigabit Ethernet patch cable was selected to eliminate electrical line noise and deliver full multi-hundred-Mbps throughput for 4K streaming on Home-IoT.
+
+## 7. Step-by-Step Deployment Runbook
+
+Phase A: Primary EE Smart Hub (Main & Guest Networks)
+Verify WAN & Main LAN: Keep the Primary EE Smart Hub connected directly to the Openreach ONT at its default gateway (192.168.1.254), pinning 2.4GHz Wi-Fi to Channel 11.
+Activate Isolated Guest Wi-Fi: Enable Guest Wi-Fi via the EE App (Manage > Broadband > Guest WiFi) or http://192.168.1.254, establishing the isolated 10.100.100.0/24 visitor network.
+Lock SRX240 DHCP Reservation: Once the SRX240 is online, navigate to http://192.168.1.254 → Connected Devices → select SRX240 (192.168.1.157) → toggle "Always use this IP address" to ON.
+Phase B: Repurposed Legacy EE Hub (Home-IoT Bridged Access Point)
+Perform all steps via a direct wired Ethernet connection to the legacy hub before connecting it to the Juniper SRX240:
+Factory Reset: While powered on, hold the recessed Reset pinhole for 10–15 seconds until the front LED flashes, then wait 2–3 minutes for full reboot to purge all historical client bindings.
+Configure Dedicated IoT SSID:
+Disable Wi-Fi on the configuration laptop, browse to http://192.168.1.254, and open Wireless.
+Rename the SSID to Home-IoT, configure a strong WPA2 password, pin 2.4GHz to Channel 1(leaving 5GHz enabled), and disable any secondary Guest/Compatible Wi-Fi broadcasts.
+Assign Static IoT Management IP & Disable DHCP:
+Navigate to Advanced Settings > My Network > IPv4 Configuration.
+Update the Hub IP (192.168.20.2) and DHCP pool (192.168.20.50 – 192.168.20.200) simultaneously, click Save, and log back in at http://192.168.20.2.
+Toggle DHCP Server to OFF and save so the Juniper SRX240 acts as the sole DHCP authority on 192.168.20.0/24.
+Phase C: Juniper SRX240 Firewall Configuration (Junos OS)
+Hardware Factory Wipe: Hold the front-panel RESET CONFIG pinhole for ~7–15 seconds until the STATUS LED turns solid amber, then wait 2–3 minutes until it returns to solid green.
+Base Setup via J-Web (IE Compatibility Mode):
+Connect via Ethernet to https://192.168.1.1 using Microsoft Edge in Internet Explorer Compatibility Mode (edge://settings/defaultBrowser).
+Configure hostname (SRX240), root password, Upstream Interface ge-0/0/0 (Internet zone, Dynamic DHCP), Internal Interface ge-0/0/2 (Internal zone, 192.168.20.1/24, DHCP pool 192.168.20.50–200), Source NAT (Internal -> Internet), and enable management protocols (HTTPS, SSH) exclusively on the Internet zone.
+Address Book, Lateral Block Policy & System Resilience (Junos CLI):
+SSH into the reserved upstream IP (ssh root@192.168.1.157) from the trusted Main network and apply the segmentation policies:
+```junos
+cli
+configure
+1. Define the Main Trusted LAN subnet in the Internet zone address book
+set security zones security-zone Internet address-book address MAIN-NET 192.168.1.0/24
+2. Create the lateral-movement block policy (IoT -> Main LAN)
+set security policies from-zone Internal to-zone Internet policy BLOCK-MAIN-NETWORK match source-address any destination-address MAIN-NET application any
+set security policies from-zone Internal to-zone Internet policy BLOCK-MAIN-NETWORK then deny
+3. Insert DENY policy at Sequence 1 (above the default outbound PERMIT policy)
+insert security policies from-zone Internal to-zone Internet policy BLOCK-MAIN-NETWORK before policy All_Internal_Internet
+4. Commit active configuration and exit configuration mode
+commit and-quit
+5. Persist rescue configuration and autorecovery state to flash
+request system configuration rescue save
+request system autorecovery state save
+```
+(See srx240-iot-segmentation.conf in this repository for the full sanitized configuration hierarchy.)
+
+## 8. Verification & Security Testing Matrix
+Test ID
+Segment Tested
+Test Procedure
+Expected Behavior
+Result
+TEST-01
+IoT (Home-IoT)
+Connect client to Home-IoT SSID and inspect IPv4 lease
+Assigned IP in 192.168.20.50–200, Gateway 192.168.20.1
+PASS
+TEST-02
+IoT (Home-IoT)
+Stream 4K HDR video & browse external web from 192.168.20.x
+Full WAN throughput via Source NAT (ge-0/0/2 -> ge-0/0/0)
+PASS
+TEST-03
+IoT -> Main Block
+Disable cellular data on phone on Home-IoT; browse to http://192.168.1.254
+Connection timed out / dropped by BLOCK-MAIN-NETWORK (Seq 1)
+PASS
+TEST-04
+IoT Control Plane
+Attempt SSH/HTTPS to 192.168.20.1 from Home-IoT client
+Connection refused (host-inbound-traffic disabled on Internal)
+PASS
+TEST-05
+Guest Isolation
+Connect client to Guest Wi-Fi (10.100.100.x); test WAN + 192.168.1.254
+Internet accessible; Main LAN (192.168.1.0/24) unreachable
+PASS
+8. Verification & Security Testing Matrix
+
+Export to Sheets
+9. Troubleshooting & Engineering Lessons Learned
+Legacy J-Web Password Submission Bug (Missing mandatory statement: 'root-authentication'): Modern Chromium-based browsers fail to submit the password hash in Junos 12.1X46 J-Web setup wizards. Resolution: Enable Internet Explorer mode in Microsoft Edge (edge://settings/defaultBrowser) before completing the setup wizard.
+Junos CLI Protocol Restrictions: Junos blocks root login over Telnet by default and blocks root over SSH until a root password is committed. Once initialized via J-Web IE mode, ssh root@192.168.1.157operates normally.
+Address Book Requirement in Security Policies: Junos rejects raw CIDR blocks (192.168.1.0/24) directly inside policy destination-address fields; subnets must first be defined inside the destination zone's address-book (MAIN-NET).
+EE Hub IP & DHCP Validation: Changing the LAN IP on an EE Hub (192.168.20.2) fails unless the DHCP start/end range is updated to match the new subnet before disabling the DHCP server.
+Post-Reset Minor Amber Alarm: A persistent amber ALARM LED after factory reset (Autorecovery information needs to be saved) is cleared cleanly via request system autorecovery state save.
+Cross-VLAN Media Casting Trade-off: Because Main (192.168.1.x) and Home-IoT (192.168.20.x) are isolated at Layer 3 without an mDNS reflector, mobile casting (AirPlay/Chromecast) requires temporarily joining Home-IoT from the mobile device, while physical remotes and cloud apps work seamlessly.
+10. Power-Outage Recovery Behavior
+All configurations are committed to non-volatile flash (/config/juniper.conf.gz) alongside the saved rescue image (/config/rescue.conf.gz), enabling completely unattended recovery after a power loss:
+0–2 Minutes: Openreach ONT, Primary EE Smart Hub (Main + Guest), and Legacy EE Hub (Home-IoTAP) boot and restore Wi-Fi broadcasts automatically.
+3–4 Minutes: Juniper SRX240 completes Junos OS initialization, re-acquires 192.168.1.157 via DHCP reservation from the Primary EE Smart Hub, loads all security zones and policies, and restores Home-IoTWAN connectivity with zero manual intervention.
+
+
