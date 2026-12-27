@@ -1,5 +1,6 @@
 # Home Network Segmentation
 A budget friendly network segmentation project almost anyone can do at home to keep their network safe in the upcoming age of smart IOT devices.
+
 <img width="864" height="1152" alt="IMG_7533" src="https://github.com/user-attachments/assets/6811a3c0-3ef9-4ee4-9455-4c62ce9b278f" />
 
 # Zero-Budget Home Network Segmentation: Main, Guest & IoT Architecture
